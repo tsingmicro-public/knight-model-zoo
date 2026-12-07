@@ -3,6 +3,8 @@ output/
 build/
 log/
 yolo26/
+ultralytics-main/
+yolo11/
 
 # ===== 日志和临时文件 =====
 *.log

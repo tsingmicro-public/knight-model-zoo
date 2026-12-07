@@ -37,6 +37,12 @@ elseif(ARCH STREQUAL "linux_a35_uclibc_32bit")
     set(X_LIB_L_FLAGS rne_pal_linux_a35 gcc)
     set(OPENCV_DIR_NAME "opencv4.5.5_uclibc")
     set(CV_3RD_PARTY_LIBS tegra_hal)
+elseif(ARCH STREQUAL "linux_a53_uclibc")
+    set(CC_PREFIX "aarch64-ts-linux-uclibc-")
+    set(CPU_FLAGS "-march=armv8-a -mcpu=cortex-a53")
+    set(X_LIB_L_FLAGS rne_pal_linux_a35 gcc)
+    set(OPENCV_DIR_NAME "opencv4.5.5_uclibc")
+    set(CV_3RD_PARTY_LIBS tegra_hal)
 else()
     set(CC_PREFIX "")
     set(CPU_FLAGS "")
@@ -69,8 +75,8 @@ set(CMAKE_CXX_FLAGS_DEBUG "${CPU_FLAGS} -std=c++11 -O0 -g ${CPU_FLAGS_COMMON}")
 
 set(EXECUTABLE_OUTPUT_PATH ${CMAKE_BINARY_DIR}/bin)
 
-# common 为各模型共享，放在 model_deploy 目录下
-set(OPEN_SOURCE_DIR ${SAMPLE_DIR}/../common)
+# open_source（crc/gp_layers/record_file/common）取自 RNE-RT-Lib
+set(OPEN_SOURCE_DIR ${RNE_RT_ROOT}/open_source)
 
 include_directories(
     ${RNE_RT_ROOT}/include
