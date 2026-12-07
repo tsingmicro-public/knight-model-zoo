@@ -54,7 +54,7 @@ chmod +x ./scripts/build.sh
 ./scripts/build.sh                 # 编译全部模型
 ./scripts/build.sh resnet18        # 只编译 ResNet-18
 ./scripts/build.sh yolov5s         # 只编译 YOLOv5s
-./scripts/build.sh mobilenet         # 只编译 YOLOv5s
+./scripts/build.sh mobilenet         # 只编译 mobilenet
 ```
 
 默认输出在 `build/<ARCH>/bin/`。脚本支持 `ARCH`、`TOOLCHAIN_ROOT`、`RNE_RT_ROOT`、`BUILD_DIR`、`BUILD_TYPE`、`JOBS` 和 `USE_DYNAMIC_LIB` 环境变量。当前 `ARCH` 仅支持 `linux_a35_uclibc_32bit` 和 `linux_a53_uclibc` 两种构建目标；各模型支持的芯片平台请查阅[模型规格表](model_convert/README.md)。切换架构时建议使用新的 `BUILD_DIR`。
@@ -97,7 +97,25 @@ docker run -it -v "${PWD}:/data" ts.knight:3.8.0.9
 
 ### 2.2 一键转换
 
-在容器内执行。
+#### 模型准备
+
+运行前需提前下载浮点 ONNX 模型，并将其放置到 `model_convert` 下对应的模型目录中。
+
+模型下载地址：[浮点 ONNX 模型](https://pan.baidu.com/s/1cbB_4aHhOr5geyzU5nQt4w?pwd=tsnn)
+
+目录结构示例如下：
+
+```text
+├── resnet18
+│   ├── resnet18_config.json
+│   ├── resnet18.onnx
+│   └── run_sim.sh
+```
+请确保下载的浮点 ONNX 模型文件与对应配置文件、运行脚本位于同一模型目录下。
+
+#### 量化编译
+
+然后，可在容器内执行。
 
 ```bash
 cd /data
