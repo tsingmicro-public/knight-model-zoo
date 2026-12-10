@@ -2,7 +2,7 @@
 output/
 build/
 log/
-yolo26/
+model_convert/
 ultralytics-main/
 
 # ===== 日志和临时文件 =====

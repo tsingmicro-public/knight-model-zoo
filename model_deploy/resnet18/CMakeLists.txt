@@ -13,6 +13,11 @@ set(SAMPLE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 # knight-model-zoo 仓库根目录：OpenCV 位于 3rdparty 下
 set(REPO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
+set(OPENCV_LIB_DIR "libs")
+set(OPENCV_CV_LIBS opencv_world)
+set(CV_EXTRA_LIBS ade libopenjp2 libprotobuf libwebp quirc)
+set(CV_ZLIB_LIB zlib)
+
 if(ARCH STREQUAL "linux_a35")
     set(CC_PREFIX "aarch64-none-linux-gnu-")
     set(CPU_FLAGS "-march=armv8-a -mcpu=cortex-a35")
@@ -41,8 +46,12 @@ elseif(ARCH STREQUAL "linux_a53_uclibc")
     set(CC_PREFIX "aarch64-ts-linux-uclibc-")
     set(CPU_FLAGS "-march=armv8-a -mcpu=cortex-a53")
     set(X_LIB_L_FLAGS rne_pal_linux_a35 gcc)
-    set(OPENCV_DIR_NAME "opencv4.5.5_uclibc")
-    set(CV_3RD_PARTY_LIBS tegra_hal)
+    set(OPENCV_DIR_NAME "opencv4.5.5_uclibc_64")
+    set(OPENCV_LIB_DIR "lib")
+    set(OPENCV_CV_LIBS opencv_core opencv_imgcodecs opencv_imgproc)
+    set(CV_3RD_PARTY_LIBS "")
+    set(CV_EXTRA_LIBS "")
+    set(CV_ZLIB_LIB z)
 else()
     set(CC_PREFIX "")
     set(CPU_FLAGS "")
@@ -94,7 +103,7 @@ file(GLOB OPEN_SOURCE_C_FILES
     ${OPEN_SOURCE_DIR}/record_file/*.c)
 file(GLOB OPEN_SOURCE_CXX_FILES ${OPEN_SOURCE_DIR}/common/*.cpp)
 
-link_directories(${LIBS_DIR} ${OPENCV_DIR}/libs ${OPENCV_DIR}/libs/opencv4/3rdparty)
+link_directories(${LIBS_DIR} ${OPENCV_DIR}/${OPENCV_LIB_DIR} ${OPENCV_DIR}/${OPENCV_LIB_DIR}/opencv4/3rdparty)
 
 add_compile_definitions(DISABLE_PRINT_DEBUG_LAYER RESULT_ALL)
 
@@ -107,6 +116,6 @@ add_executable(${PROJECT_NAME}
 
 set(LINKER_GROUP_START -Wl,--start-group)
 set(LINKER_GROUP_END -Wl,--end-group)
-set(LL_LINK_LIBS ${X_LIB_L_FLAGS} rne_common rne_rt_g3 c m pthread opencv_world ${CV_3RD_PARTY_LIBS} zlib libjpeg-turbo ade libopenjp2 libprotobuf libwebp quirc libpng dl)
+set(LL_LINK_LIBS ${X_LIB_L_FLAGS} rne_common rne_rt_g3 c m pthread ${OPENCV_CV_LIBS} ${CV_3RD_PARTY_LIBS} ${CV_ZLIB_LIB} libjpeg-turbo ${CV_EXTRA_LIBS} libpng dl)
 
 target_link_libraries(${PROJECT_NAME} ${LINKER_GROUP_START} ${LL_LINK_LIBS} ${LINKER_GROUP_END})

@@ -1,5 +1,5 @@
 {
-    "chip": "TX5326DV500",
+    "chip":  "TX5326DV500",
     "quant": {
         "model": "/data/model_convert/resnet18/resnet18.onnx",
         "infer-func": "infer_common",
