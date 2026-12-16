@@ -57,7 +57,10 @@ chmod +x ./scripts/build.sh
 ./scripts/build.sh mobilenet         # 只编译 mobilenet
 ```
 
-默认输出在 `build/<ARCH>/bin/`。脚本支持 `ARCH`、`TOOLCHAIN_ROOT`、`RNE_RT_ROOT`、`BUILD_DIR`、`BUILD_TYPE`、`JOBS` 和 `USE_DYNAMIC_LIB` 环境变量。当前 `ARCH` 仅支持 `linux_a35_uclibc_32bit` 和 `linux_a53_uclibc` 两种构建目标；各模型支持的芯片平台请查阅[模型规格表](model_convert/README.md)。切换架构时建议使用新的 `BUILD_DIR`。
+默认输出在 `build/<ARCH>/bin/`。脚本支持 `ARCH`、`TOOLCHAIN_ROOT`、`RNE_RT_ROOT`、`BUILD_DIR`、`BUILD_TYPE`、`JOBS` 和 `USE_DYNAMIC_LIB` 环境变量。
+
+当前脚本支持TX5212x、TX5326x、TX5329x芯片平台。其中，TX5326x、TX5329x 支持 linux_a35_uclibc_32bit 和 linux_a53_uclibc 两种构建目标，TX5212x 仅支持 linux_a35_uclibc_32bit 构建目标。请根据目标芯片平台选择对应的 ARCH 参数
+各模型支持的芯片平台请查阅[模型规格表](model_convert/README.md)。切换架构时建议使用新的 `BUILD_DIR`。
 
 ### 1.3 在目标设备运行
 

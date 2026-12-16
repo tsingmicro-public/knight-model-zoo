@@ -2,8 +2,9 @@
 output/
 build/
 log/
-model_convert/
 ultralytics-main/
+bak/
+output/
 
 # ===== 日志和临时文件 =====
 *.log

@@ -31,6 +31,7 @@
                 "quantize_input_dtype": "uint8"
             }
         ]
+        
     },
     "compile": {
         "onnx":"/data/model_convert/resnet18/output/resnet18_quantize.onnx",
