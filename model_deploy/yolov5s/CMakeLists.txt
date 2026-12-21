@@ -69,7 +69,7 @@ endif()
 set(CMAKE_C_COMPILER "${CC_PREFIX}gcc")
 set(CMAKE_CXX_COMPILER "${CC_PREFIX}g++")
 
-set(LIBS_DIR "${RNE_RT_ROOT}/libs/${LIBS_BIT}")
+set(LIBS_DIR "${RNE_RT_ROOT}/uclibc_libs/${LIBS_BIT}")
 set(OPENCV_DIR "${REPO_DIR}/3rdparty/${OPENCV_DIR_NAME}")
 
 if(CMAKE_BUILD_TYPE STREQUAL "")
