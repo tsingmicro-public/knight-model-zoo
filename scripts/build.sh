@@ -10,7 +10,7 @@ BUILD_TYPE="${BUILD_TYPE:-Release}"
 TOOLCHAIN_ROOT="${TOOLCHAIN_ROOT:-}"
 
 usage() {
-    echo "Usage: $0 [all|resnet18|yolov5s]"
+    echo "Usage: $0 [all|resnet18|yolov5s|mobilenet]"
     echo "Environment: ARCH, RNE_RT_ROOT, TOOLCHAIN_ROOT, BUILD_DIR, BUILD_TYPE, USE_DYNAMIC_LIB, JOBS"
     echo "ARCH: linux_a35_uclibc_32bit (default) | linux_a53_uclibc"
 }
@@ -21,7 +21,7 @@ fail() {
 }
 
 case "${MODEL}" in
-    all|resnet18|yolov5s) ;;
+    all|resnet18|yolov5s|mobilenet) ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; fail "unsupported model: ${MODEL}" ;;
 esac
@@ -60,6 +60,9 @@ case "${MODEL}" in
         ;;
     yolov5s)
         cmake --build "${BUILD_DIR}" --target yolov5s_demo.elf "${PARALLEL_ARGS[@]}"
+        ;;
+    mobilenet)
+        cmake --build "${BUILD_DIR}" --target mobilenet_demo.elf "${PARALLEL_ARGS[@]}"
         ;;
 esac
 

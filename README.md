@@ -64,17 +64,16 @@ chmod +x ./scripts/build.sh
 
 ### 1.3 在目标设备运行
 
-将对应 ELF、tsmodel 和输入图片目录复制到目标设备。以下命令以仓库目录结构和示例输入为例：
+将 build/linux_a35_uclibc_32bit/bin(根据不同交叉编译工具链选择目录)目录下的elf、[tsmodel](https://pan.baidu.com/s/1cbB_4aHhOr5geyzU5nQt4w?pwd=tsnn) 和 输入图片目录dataset/test_data 复制到目标设备。以下命令以仓库目录结构和示例输入为例：
+
+
 
 ```bash
-./build/linux_a35_uclibc_32bit/bin/resnet18_demo.elf \
-  model_convert/resnet18/resnet18_quantize_r.tsmodel dataset/test_data
+./resnet18_demo.elf resnet18_quantize_r.tsmodel test_data
 
-./build/linux_a35_uclibc_32bit/bin/yolov5s_demo.elf \
-  model_convert/yolov5s/yolov5s_quantize_r.tsmodel dataset/test_data
+./yolov5s_demo.elf yolov5s_quantize_r.tsmodel test_data
 
-./build/linux_a35_uclibc_32bit/bin/mobilenet_demo.elf \
-  model_convert/yolov5s/yolov5s_quantize_r.tsmodel dataset/test_data
+./mobilenet_demo.elf mobilenetv2-12_quantize_r.tsmodel test_data
 ```
 
 程序参数依次为 tsmodel 文件和图片目录。运行目录中的模型、图片路径需按设备上的实际部署位置调整；YOLOv5s 检测结果图片写入程序的当前工作目录。若要测试转换后新生成的模型，请将命令中的 tsmodel 路径改为 `model_convert/<模型名>/output/compile/` 下对应产物。

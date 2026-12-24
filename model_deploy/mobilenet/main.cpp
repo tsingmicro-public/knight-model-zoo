@@ -153,10 +153,7 @@ TS_S32 main(int argc, char* argv[])
             // 记录输出结果到文件
             RNE_RecordFile(outputBlobs, (TS_CHAR *)"./", NULL, 0, 1, outputBlobsView);
 
-            ts_yolov5_post_process(outputBlobs, NMS_SCORE_THRESHOLD, NMS_THRESHOLD,
-                                   outputBlobsView->blob_view->bit_num, pad_value, nms_out);
 
-            save_result_img(nms_out, src_img);
 #if defined(SAVE_PRED_JSON)
             WriteOneJSON(nms_out, image_id, results_);
 #endif

@@ -25,3 +25,4 @@ project(knight-model-zoo)
 
 add_subdirectory(model_deploy/resnet18)
 add_subdirectory(model_deploy/yolov5s)
+add_subdirectory(model_deploy/mobilenet)
