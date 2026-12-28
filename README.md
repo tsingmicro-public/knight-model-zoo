@@ -10,12 +10,12 @@
 | --- | --- | --- | --- |
 | 图像分类 | ResNet-18 | [model_deploy/resnet18](model_deploy/resnet18) | [model_convert/resnet18](model_convert/resnet18) |
 | 图像分类 | Mobilenetv2 | [model_deploy/mobilenet](model_deploy/mobilenet) | [model_convert/mobilenet](model_convert/mobilenet) |
-| 目标检测 | YOLOv5s | [model_deploy/yolov5s](model_deploy/yolov5s) | [model_convert/yolov5s](model_convert/yolov5s) |
+| 目标检测 | YOLOv5s | [model_deploy/yolov5s](model_deploy/yolov5s) | [model_convert/yolov5s](model_convert/yolov8s) |
 | 目标检测 | YOLOv8s | [model_deploy/yolov8s](model_deploy/yolov8s) | [model_convert/yolov5s](model_convert/yolov8s) |
-| 目标检测 | YOLOWorld | [model_deploy/yolo_world](model_deploy/yolo_world) | [model_convert/yolo_world](model_convert/yolo_world) |
+| 目标检测 | YOLO11 | [model_deploy/yolo11](model_deploy/yolo11) | [model_convert/yolo11](model_convert/yolo11) |
 ## 支持的平台
 
-当前模型支持的平台包括：**TX5215x、TX5239x200/300、TX5112x、TX5239x201、TX5336x、TX5110x、TX5326x/TX5329x、TX5212x**。各模型对应的输入规格、校准数据和平台详情见[模型规格目录](model_convert/README.md)。
+当前模型支持的平台包括：**TX5326x/TX5329x、TX5212x**。各模型对应的输入规格、校准数据和平台详情见[模型规格目录](model_convert/README.md)。
 
 **本仓库支持功能：**
 

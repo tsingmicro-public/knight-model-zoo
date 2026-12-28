@@ -43,16 +43,9 @@ if __name__ == '__main__':
     outpath = FLAGS.outpath
     proc_mode= FLAGS.proc_mode
     imgsz = FLAGS.img_size
-    #imgsz = (640, 640)
 
     dataset = LoadImages(input, img_size=IMAGE_SIZE)
     for path, im, im0s, vid_cap, s in dataset: 
-        # import pdb;pdb.set_trace()
-        # if 'zidane' not in path:
-        #     continue
-        # im = im.float()  # uint8 to fp16/32
-        #im = im / 255  # 0 - 255 to 0.0 - 1.0
-        #im = im.astype(np.float32)
         if im.ndim == 3:
             im = im[None]  # expand for batch dim  
         im.flatten().tofile(os.path.join(outpath, "model_input.bin"))

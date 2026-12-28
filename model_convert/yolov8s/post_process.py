@@ -22,6 +22,9 @@ from onnx_quantize_tool.common.register import onnx_infer_func, pytorch_model
 from ts_utils.datasets import LoadImages
 from ts_utils.plots import Annotator, colors, save_one_box 
 IMAGE_SIZE=640
+DEBUG = 1                   # 1-打印分数统计及阈值附近被滤掉的候选框
+DEBUG_LOW_CONF = 0.1        # DEBUG 时打印 (DEBUG_LOW_CONF, conf_thres] 的候选框
+RESULT_IMG_NAME = 'yolov8s_result.jpg'
 # parameters
 config_yolov5s={
 'nc': 4,  # number of classes
@@ -261,11 +264,18 @@ def detect(save_img=True):
         cls0[:,64:,...] = cls0[:,64:,...].sigmoid() # 前64是框的信息 
         cls1[:,64:,...] = cls1[:,64:,...].sigmoid()
         cls2[:,64:,...] = cls2[:,64:,...].sigmoid() 
-        outputs = torch.cat([cls_.reshape(1, concat_dim, -1) for cls_ in [cls0, cls1, cls2]], dim=-1) # 1 165  8400   
-        anchor_points = torch.from_numpy(np.load("/data/model_convert/yolov8s/anchor_points.npy"))  
-        anchor_points = anchor_points.permute(1,0) 
-        stride_tensor = torch.from_numpy(np.load("/data/model_convert/yolov8s/stride_tensor.npy")) 
-        stride_tensor = stride_tensor.permute(1, 0)  
+        outputs = torch.cat([cls_.reshape(1, concat_dim, -1) for cls_ in [cls0, cls1, cls2]], dim=-1) # 1 165  8400
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        anchor_path = "/data/model_convert/yolov8s/anchor_points.npy"
+        stride_path = "/data/model_convert/yolov8s/stride_tensor.npy"
+        if not os.path.exists(anchor_path):
+            anchor_path = os.path.join(script_dir, 'anchor_points.npy')
+        if not os.path.exists(stride_path):
+            stride_path = os.path.join(script_dir, 'stride_tensor.npy')
+        anchor_points = torch.from_numpy(np.load(anchor_path))
+        anchor_points = anchor_points.permute(1,0)
+        stride_tensor = torch.from_numpy(np.load(stride_path))
+        stride_tensor = stride_tensor.permute(1, 0)
         box, cls = outputs.split((16 * 4, nc + 1), 1)
         # 64 * 6400 -> 4 * 6400
         dbox = dist2bbox(dfl(box), anchor_points.unsqueeze(0), 'xywh',dim=1) * stride_tensor
@@ -275,14 +285,22 @@ def detect(save_img=True):
             cls
             ), 
             1).permute(0, 2 ,1)
-        #print(path) 
-        pred = non_max_suppression(outputs, 0.2, 0.7) # 0.2 
+        conf_thres, iou_thres = opt.conf_thres, opt.iou_thres
+        if DEBUG:
+            debug_boxes = xywh2xyxy(outputs[0, :, :4])
+            debug_scores = outputs[0, :, 5:].max(-1)[0]  # 80 类 score 的最大值
+            print(f'[Debug]box min:{debug_boxes.min():.2f} max:{debug_boxes.max():.2f}, '
+                  f'score max:{debug_scores.max():.4f}, num > conf_thres:{(debug_scores > conf_thres).sum().item()}')
+            near = (debug_scores > DEBUG_LOW_CONF) & (debug_scores <= conf_thres)
+            print(f'[Debug]filtered anchors in ({DEBUG_LOW_CONF}, {conf_thres}] (640 coords): {near.sum().item()}')
+        pred = non_max_suppression(outputs, conf_thres, iou_thres) # 0.2
         for i, det in enumerate(pred):  # per image 300*6
             p, im0 = path, im0s.copy() 
             p = Path(p)  # to Path
             # import pdb;pdb.set_trace()
             if save_dir:
-                save_path = os.path.join(save_dir, p.name)  # im.jpg
+                os.makedirs(save_dir, exist_ok=True)
+                save_path = os.path.join(save_dir, RESULT_IMG_NAME)  # yolov8s_result.jpg
             #txt_path = str(save_dir / 'labels' / p.stem) + ('' if dataset.mode == 'image' else f'_{frame}')  # im.txt
             s += '%gx%g ' % im.shape[2:]  # print string
             gn = torch.tensor(im0.shape)[[1, 0, 1, 0]]  # normalization gain whwh
@@ -291,36 +309,42 @@ def detect(save_img=True):
             if len(det):
                 # Rescale boxes from img_size to im0 size
                 det[:, :4] = scale_coords(im.shape[2:], det[:, :4], im0.shape).round()
-                
+
                 # Print results
                 for c in det[:, 5].unique(): # 100个类 300 x 6
                     n = (det[:, 5] == c).sum()  # detections per class
                     s += f"{n} {names[int(c)]}{'s' * (n > 1)}, "  # add to string
-                    #print(s)
 
-                # Write results
-                for *xyxy, conf, cls in reversed(det):
+            print(f'After nms, The boxes number is {det.shape[0]}')
+            print('----------------------------------------')
+            for i, (x1, y1, x2, y2, conf, cls) in enumerate(det.tolist()):
+                x1, y1, x2, y2, c = int(x1), int(y1), int(x2), int(y2), int(cls)
+                print(f'draw box {i}: x1:{x1}, y1:{y1}, w:{x2 - x1}, h:{y2 - y1}, '
+                      f'conf:{conf:.2f}, class_id:{c} ({names[c]})')
+            print('----------------------------------------')
+
+            if len(det):
+                # Write results / draw boxes
+                for *xyxy, conf, cls in det:
                     if 0:  # Write to file
                         xywh = (xyxy2xywh(torch.tensor(xyxy).view(1, 4)) / gn).view(-1).tolist()  # normalized xywh
                         line = (cls, *xywh, conf) if save_conf else (cls, *xywh)  # label format
                         with open(f'{txt_path}.txt', 'a') as f:
                             f.write(('%g ' * len(line)).rstrip() % line + '\n')
                     if save_img or save_crop:  # Add bbox to image
-                        c = int(cls)  # integer class 
+                        c = int(cls)  # integer class
                         label = None if hide_labels else (names[c] if hide_conf else f'{names[c]} {conf:.2f}')
                         annotator.box_label(xyxy, label, color=colors(c, True))
-                        #print("x1,y1,x2,y2")
-                        #print(xyxy)
 
                     if save_crop:
                         save_one_box(xyxy, imc, file=save_dir / 'crops' / names[c] / f'{p.stem}.jpg', BGR=True)
 
             # Stream results
-            
+
             im0 = annotator.result()
-            
+
             cv2.imwrite(save_path, im0)
-            print(f" The image with the result is saved in: {save_path}")
+            print(f"[Info]save processed img {save_path}")
 
 
 if __name__ == '__main__':
@@ -331,7 +355,7 @@ if __name__ == '__main__':
     parser.add_argument('--scales', nargs='+', type=float, help='model output scales')
     parser.add_argument('--save_dir', type=str, default='output', help='save dir for detect')
     parser.add_argument('--conf-thres', type=float, default=0.25, help='object confidence threshold')
-    parser.add_argument('--iou-thres', type=float, default=0.45, help='IOU threshold for NMS')
+    parser.add_argument('--iou-thres', type=float, default=0.7, help='IOU threshold for NMS')
     parser.add_argument('--device', default='', help='cuda device, i.e. 0 or 0,1,2,3 or cpu')
     parser.add_argument('--view-img', action='store_true', help='display results')
     parser.add_argument('--save-txt', action='store_true', help='save results to *.txt')

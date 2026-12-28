@@ -1,12 +1,12 @@
 #前处理
 cd /data/model_convert/yolov8s
 
-python3 make_image_input.py --input /data/dataset/bus.jpg --outpath /data/model_convert/yolov8s/output/pre
+python3 make_image_input.py --input /data/dataset/bus.jpg --outpath /data/model_convert/yolov8s/output/
 
 
 #仿真推理
-Knight --chip TX5326DV500 run \
---input /data/model_convert/yolov8s/output/pre/model_input.bin \
+Knight --chip TX5326DV500  run \
+--input /data/model_convert/yolov8s/output/model_input.bin \
 --model /data/model_convert/yolov8s/output/compile/yolov8s_quantize_r.tsmodel \
 --save-dir /data/model_convert/yolov8s/output/sim -fmt nchw
 

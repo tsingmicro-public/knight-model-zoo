@@ -6,7 +6,7 @@ python3 yolov5_pre_post.py \
 --outpath /data/model_convert/yolov5s/output/pre --pre_processing
 
 #仿真推理
-Knight --chip TX5326DV500 run \
+Knight --chip TX5326DV500   run \
 --input /data/model_convert/yolov5s/output/pre/model_input.bin \
 --model /data/model_convert/yolov5s/output/compile/yolov5s_quantize_r.tsmodel \
 --save-dir /data/model_convert/yolov5s/output/sim -fmt nchw
