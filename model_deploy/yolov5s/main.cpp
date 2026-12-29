@@ -2,6 +2,7 @@
 #include <string.h>
 #include <fstream>
 #include <time.h>
+#include <math.h>
 
 #include "ts_rne_c_api.h"
 #include "ts_rne_log.h"
@@ -12,8 +13,6 @@
 #include "ts_rne_record_file.h"
 #include "utils.h"
 
-TS_S32 FillInputBlobs_BGR_OR_RGB_UINT8(RNE_NET_S *net,
-                                       TS_S32 coreIdx, TS_VOID *input);
 TS_S32 InitNetsGraphAndParams(RNE_NET_S **net,
                               TS_U8 **paramStride,
                               TS_S32 nNet)
@@ -38,6 +37,78 @@ TS_S32 InitNetsGraphAndParams(RNE_NET_S **net,
     }
 
     return ret;
+}
+
+// 自定义前处理 + 填充: letterbox(round+pad114) -> HWC BGR -> NCHW RGB -> CHW->HWC 填充 blob。
+// 对齐 Python yolov5_pre_post.py 的 load_image (输出 NCHW RGB uint8) 和 model_input.bin 方案。
+static TS_S32 Yolov5PreProcessAndFill(RNE_NET_S *net, cv::Mat &src_img, LETTERBOX_T *pad_value)
+{
+    const int in_w = 640, in_h = 640;
+    int W = src_img.cols, H = src_img.rows;
+    float rw = (float)in_w / W;
+    float rh = (float)in_h / H;
+    float r = (rw < rh) ? rw : rh;
+
+    // round: 对齐 Python letterbox 的 int(round(W*r))
+    int new_w = (int)roundf(W * r);
+    int new_h = (int)roundf(H * r);
+
+    cv::Mat resized;
+    cv::resize(src_img, resized, cv::Size(new_w, new_h), 0, 0, cv::INTER_LINEAR);
+
+    float dw = (in_w - new_w) / 2.0f;
+    float dh = (in_h - new_h) / 2.0f;
+
+    pad_value->top = dh;
+    pad_value->left = dw;
+    pad_value->r = r;
+
+    int top = (int)roundf(dh - 0.1f);
+    int bottom = (int)roundf(dh + 0.1f);
+    int left = (int)roundf(dw - 0.1f);
+    int right = (int)roundf(dw + 0.1f);
+    cv::Mat letterboxed;
+    cv::copyMakeBorder(resized, letterboxed, top, bottom, left, right,
+                       cv::BORDER_CONSTANT, cv::Scalar(114, 114, 114));
+
+    // HWC BGR -> NCHW RGB (对齐 Python 的 transpose((2,0,1))[::-1], 即 BGR->RGB + HWC->CHW)
+    int C = 3;
+    TS_U8 *nchw = (TS_U8 *)malloc((size_t)C * in_h * in_w);
+    if (nchw == NULL) {
+        return -1;
+    }
+    for (int c = 0; c < C; ++c) {
+        for (int i = 0; i < in_h; ++i) {
+            for (int j = 0; j < in_w; ++j) {
+                nchw[(c * in_h + i) * in_w + j] =
+                    letterboxed.data[(i * in_w + j) * C + (C - 1 - c)];
+            }
+        }
+    }
+
+    // CHW -> HWC 填充 blob (对齐 SDK TS_MPI_TRP_RNE_FillInputBlobs 的 INT_CHW 分支)
+    RNE_BLOBS_S *blobs = TS_MPI_TRP_RNE_GetInputBlobs(net);
+    for (uint32_t idx_blob = 0; idx_blob < blobs->u32NBlob; ++idx_blob) {
+        RNE_BLOB_S *blob = &blobs->stpBlob[idx_blob];
+        TS_S32 N = blob->s32N;
+        TS_S32 BW = blob->s32W;
+        TS_S32 BH = blob->s32H;
+        TS_S32 BC = blob->s32C;
+        TS_S32 c_stride = TS_MPI_TRP_RNE_GetBlobCStride(blob);
+        TS_U8 *dst = (TS_U8 *)(blob->vpAddr);
+        for (TS_S32 bat = 0; bat < N; ++bat) {
+            for (TS_S32 i = 0; i < BH; ++i) {
+                for (TS_S32 j = 0; j < BW; ++j) {
+                    for (TS_S32 k = 0; k < BC; ++k) {
+                        dst[k] = nchw[(k * BH + i) * BW + j];
+                    }
+                    dst += c_stride;
+                }
+            }
+        }
+    }
+    free(nchw);
+    return 0;
 }
 
 TS_S32 main(int argc, char* argv[])
@@ -92,7 +163,7 @@ TS_S32 main(int argc, char* argv[])
     memset(&nnModel, 0, sizeof(RNE_NET_S));
     nnModel.u8pGraph = p_modelBuffer;
     nnModel.s32GraphLen = modelSize;
-    nnModel.eInputType = RNE_NET_INPUT_TYPE_INT_HWC;
+    nnModel.eInputType = RNE_NET_INPUT_TYPE_INT_CHW;
     RNE_NET_S *net[] = {&nnModel};
     const TS_S32 num = sizeof(net) / sizeof(net[0]);
     TS_U8 *paramStride[num];
@@ -118,29 +189,37 @@ TS_S32 main(int argc, char* argv[])
 #if defined(SAVE_PRED_JSON)
     std::vector<DetectionResult> results_;
     results_.clear();
-    results_.shrink_to_fit();  // 释放内存
+    results_.shrink_to_fit(); // 释放内存
 #endif
 
     RNE_BLOBS_VIEW_S *outputBlobsView = TS_MPI_TRP_RNE_GetOutputBlobsView(net[0]);
     int process_img_count = 0;
     while ((entry = readdir64(dp))) {
         if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
+            // 跳过非图片文件 (如 model_input.bin)
+            const char *dot = strrchr(entry->d_name, '.');
+            if (dot == NULL) continue;
+            if (strcmp(dot, ".jpg") != 0 && strcmp(dot, ".jpeg") != 0 &&
+                strcmp(dot, ".png") != 0 && strcmp(dot, ".bmp") != 0) {
+                continue;
+            }
             std::string str_src = src_img_dir + "/" + std::string(entry->d_name);
             int image_id = extract_number_regex(std::string(entry->d_name));
             process_img_count ++;
             TS_MPI_TRP_RNE_Info("%s image_id %d, process_jpg_count:%d\n", entry->d_name,
                                 image_id, process_img_count);
 
-            // 读取原始图片进行前处理
+            // 读取原始图片并做前处理 (letterbox 对齐 Python: round + pad 114)
             cv::Mat src_img = cv::imread(str_src.data());
             if (src_img.empty()) {
                 TS_MPI_TRP_RNE_Info("input is error\n");
                 return -1;
             }
             LETTERBOX_T pad_value;
-            cv::Mat pre_img;
-            PreProcess(src_img, pre_img, &pad_value);
-            FillInputBlobs_BGR_OR_RGB_UINT8(net[0], 0, pre_img.data);
+            if (0 != Yolov5PreProcessAndFill(net[0], src_img, &pad_value)) {
+                TS_MPI_TRP_RNE_Error("preprocess fill error!\n");
+                return -1;
+            }
 
 #ifdef LOG_TIME
             TS_U64 start = TS_MPI_TRP_RNE_GetSysTimeMs();
@@ -186,40 +265,3 @@ TS_S32 main(int argc, char* argv[])
     TS_MPI_TRP_RNE_Info("program finished...\n");
     return 0;
 }
-
-#ifndef BLOB_ALIGN_BYTES
-#define BLOB_ALIGN_BYTES (32 / 8)
-#endif
-
-TS_S32 FillInputBlobs_BGR_OR_RGB_UINT8(RNE_NET_S *net,
-                                       TS_S32 coreIdx, TS_VOID *input)
-{
-    RNE_BLOBS_S *blobs = TS_MPI_TRP_RNE_GetInputBlobs(net);
-    TS_U8 *src_ptr = (TS_U8 *)(input);
-    for (uint32_t idx_blob = 0; idx_blob < blobs->u32NBlob; ++idx_blob) {
-        RNE_BLOB_S *blob = &blobs->stpBlob[idx_blob];
-        TS_S32 n = blob->s32N;
-        TS_S32 w = blob->s32W;
-        TS_S32 h = blob->s32H;
-        TS_S32 c = blob->s32C;
-        TS_S32 c_stride = TS_MPI_TRP_RNE_CStride(blob->s32C, blob->s32BitNum,
-                          blob->bIsJoined);
-        TS_U8 *dst = (TS_U8 *)(blob->vpAddr);
-        TS_U8 *src = (TS_U8 *)src_ptr;
-        for (TS_S32 bat = 0; bat < n; bat++) {
-            for (TS_S32 i = 0; i < h * w; ++i) {
-                memcpy(dst, src, c );
-                *(dst + 0) = *(src + 2);
-                *(dst + 1) = *(src + 1);
-                *(dst + 2) = *(src + 0);
-                src += c;
-                dst += c_stride;
-            }
-            dst = (TS_U8 *)(((TS_SIZE_T)dst + BLOB_ALIGN_BYTES - 1) & (~((
-                                TS_SIZE_T)BLOB_ALIGN_BYTES - 1)));
-        }
-        src_ptr += n * h * w * c;
-    }
-    return 0;
-}
-

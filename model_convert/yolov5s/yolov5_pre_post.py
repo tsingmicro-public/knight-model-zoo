@@ -163,9 +163,6 @@ def non_max_suppression(
         if classes is not None:
             x = x[(x[:, 5:6] == torch.tensor(classes, device=x.device)).any(1)]
 
-        # Apply finite constraint
-        # if not torch.isfinite(x).all():
-        #     x = x[torch.isfinite(x).all(1)]
 
         # Check shape
         n = x.shape[0]  # number of boxes
@@ -279,7 +276,7 @@ class Dataloader:
         if save_path:
             name = os.path.basename(os.path.abspath(img_path))
             cv2.imwrite(os.path.join(save_path, name), img)
-            cv2.imwrite(os.path.join(save_path, 'yolov5.jpeg'), img)
+            #cv2.imwrite(os.path.join(save_path, 'yolov5.jpeg'), img)
             if DEBUG:
                 print(f'[Info]load_image :{img_path} shape:{ori_img.shape}')
                 print(f'[Info]load_image :{img_path} after letterbox shape:{img.shape}')
