@@ -111,6 +111,7 @@ get_filename_component(CURRENT_DIR_NAME ${CMAKE_CURRENT_LIST_DIR} NAME)
 set(PROJECT_NAME ${CURRENT_DIR_NAME}_demo.elf)
 add_executable(${PROJECT_NAME}
     ${SAMPLE_DIR}/main.cpp
+    ${SAMPLE_DIR}/post_process.cpp
     ${OPEN_SOURCE_C_FILES}
     ${OPEN_SOURCE_CXX_FILES})
 
